@@ -1,4 +1,4 @@
-# 部署「网页尝鲜版」到 GitHub Pages
+﻿# 部署「网页尝鲜版」到 GitHub Pages
 #
 # 设计要点（见 docs/尝鲜版方案.md 第十一章）：
 #   · 触发分支：lite（网页尝鲜版）；main 分支是桌面全量版，不在此发布
@@ -42,6 +42,8 @@ jobs:
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
