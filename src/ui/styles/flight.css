@@ -1,0 +1,653 @@
+/* ============================================================
+   flight.css — 飞行场景 HUD(左侧工具栏 / 舱室面板 / 对接提示 /
+   时间加速面板 / SAS 底部按钮区 / 可见性筛选)
+   ============================================================ */
+
+/* ---- 左侧工具栏(飞船/设施操作图标列,KSP2 风格:紫色外框 + 纯黑底 + 状态条) ---- */
+#leftToolbar {
+    position: fixed;
+    left: 3px;
+    top: 25%;
+    background: #000;
+    border: 1px solid var(--toolbar-border);
+    /* 紫框外再加 2px 黑色外框 */
+    box-shadow: 0 0 0 2px #000;
+    border-radius: 5px;
+    padding: 7px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 75vh;
+    overflow-y: auto;
+    z-index: 900;
+    opacity: 0;
+    pointer-events: none;
+    font-family: var(--font-mono);
+}
+
+/* 图标行:裸图标 + 右侧状态竖条(无方框底,参考图样式) */
+#leftToolbar .toolbar-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 0;
+}
+
+#leftToolbar .toolbar-item .toolbar-icon-btn {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    background: transparent;
+    border: none;
+    color: var(--text-main);
+    font-family: var(--font-mono);
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+#leftToolbar .toolbar-item:hover .toolbar-icon-btn {
+    color: var(--accent);
+}
+
+/* 状态竖条:未选中暗条 / 选中(已打开入口)亮绿条 */
+#leftToolbar .toolbar-item-bar {
+    width: 4px;
+    height: 24px;
+    border-radius: 2px;
+    background: var(--border-dark);
+    transition: background 0.15s ease;
+}
+
+#leftToolbar .toolbar-item.active .toolbar-item-bar {
+    background: var(--progress-green);
+}
+
+#leftToolbar .toolbar-item.active .toolbar-icon-btn {
+    color: var(--accent);
+}
+
+/* ---- 对接提示弹窗 ---- */
+#dockPrompt {
+    display: none;
+    position: fixed;
+    left: 50%;
+    top: calc(50% + 45px);
+    transform: translateX(-50%);
+    background: var(--panel-bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 10px 14px;
+    z-index: 990;
+    font-family: var(--font-mono);
+}
+
+#dockPromptFacName {
+    color: #888;
+    font-size: 10px;
+}
+
+#dockPrompt .ui-btn {
+    padding: 5px 14px;
+    background: var(--accent-bg);
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    font-size: 13px;
+}
+
+/* ---- 时间加速面板（timeWarpUI.js 单例，结构与状态色由 JS 动态控制） ---- */
+#timeWarpWrap {
+    display: none;
+    position: fixed;
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%);
+    transform-origin: center center;
+    z-index: 950;
+    flex-direction: column;
+    user-select: none;
+    font-family: var(--font-mono);
+    color: var(--text-bright);
+}
+
+#timeWarpWrap * {
+    outline: none;
+}
+
+#timeWarpPanel {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel-bg);
+    border: 1px solid var(--toolbar-border);
+    /* 紫框外再加 2px 黑色外框 */
+    box-shadow: 0 0 0 2px #000;
+    border-radius: 6px;
+    padding: 0;
+    min-width: 280px;
+}
+
+#timeWarpHeader {
+    font-size: 11px;
+    font-weight: bold;
+    color: var(--text-bright);
+    padding: 3px 12px;
+    text-align: center;
+    letter-spacing: 2px;
+    border-bottom: 1px solid rgba(120, 140, 180, 0.25);
+    cursor: pointer;
+
+    background: var(--panel-bg);
+    border: 1px solid var(--toolbar-border);
+    /* 紫框外再加 2px 黑色外框 */
+    box-shadow: 0 0 0 2px #000;
+    border-radius: 6px;
+    margin-bottom: 10px;
+}
+
+.timewarp-body {
+    justify-content: flex-start;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 5px 10px 5px;
+}
+
+.timewarp-ut-group {
+    width: 100%;
+    gap: 8px;
+    display: flex;
+    flex-direction: row;
+}
+
+.timewarp-ut-badge {
+    font-size: 10px;
+    font-weight: bold;
+    color: var(--ut-gold);
+    border: 1px solid var(--ut-gold-border);
+    border-radius: 7px;
+    background: rgba(0, 0, 0, 0.6);
+    padding: 1px 6px;
+    letter-spacing: 1px;
+    flex-shrink: 0;
+}
+
+.timewarp-ut {
+    font-size: 12px;
+    color: #9ecbff;
+    cursor: pointer;
+    letter-spacing: 1px;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.timewarp-cells {
+    width: 100%;
+    display: flex;
+    gap: 1px;
+    justify-content: flex-end;
+    padding-right: 5px;
+    flex: 1;
+}
+
+.timewarp-cell {
+    position: relative;
+    padding: 0;
+    background: rgba(0, 0, 0, 0.55);
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+
+.timewarp-cell:first-child::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 2px;
+    height: 2px;
+    background-color: #000;
+}
+
+.timewarp-cell:first-child::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 2px;
+    height: 2px;
+    background-color: #000;
+}
+
+.timewarp-cell:last-child::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 2px;
+    height: 2px;
+    background-color: #000;
+}
+
+.timewarp-cell:last-child::before {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 2px;
+    height: 2px;
+    background-color: #000;
+}
+
+
+.timewarp-cell-img {
+    width: auto;
+    height: auto;
+    display: block;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.timewarp-cell-fb {
+    font-size: 12px;
+    font-weight: bold;
+    line-height: 1;
+    display: none;
+}
+
+.timewarp-footer {
+    white-space: nowrap;
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: -4px;
+    font-size: 9px;
+    color: #bbbbbb;
+    text-align: center;
+    letter-spacing: 2px;
+}
+
+.timewarp-footer::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    z-index: -1;
+    transform: translateX(-50%);
+    bottom: 3px;
+    width: 100%;
+    height: 1px;
+    background-color: #000;
+}
+
+/* ---- SAS 底部按钮区（0.2.7 统一为工具栏风格：黑底 + 紫框 + 2px 黑外框） ---- */
+#sasBottomButtons {
+    position: fixed;
+    z-index: 900;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: #000;
+    border: 1px solid var(--toolbar-border);
+    /* 紫框外再加 2px 黑色外框 */
+    box-shadow: 0 0 0 2px #000;
+    border-radius: 5px;
+    padding: 8px;
+    user-select: none;
+}
+
+#sasBottomButtons button {
+    padding: 0;
+    background: #000;
+    border: 1px solid var(--toolbar-border);
+    border-radius: 4px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+#sasBottomButtons button:hover {
+    background: var(--accent-bg);
+}
+
+/* ---- 可见性筛选面板（0.2.4 迁入左上玩家 HUD 黑条尾端） ---- */
+#visibilityPanel {
+    position: relative;
+    display: none;               /* 显隐由 sasUI show/hide（'flex'/'none'）控制 */
+    pointer-events: auto;        /* 黑条整体 pointer-events:none，本区单独放开 */
+    align-self: center;
+    margin-left: 4px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-main);
+}
+
+#visibilityPanel .vis-toggle-btn {
+    width: 22px;
+    height: 22px;
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    font-size: 12px;
+    margin-left: auto;
+}
+
+#visibilityPanel .vis-toggle-btn.active {
+    border-color: var(--accent);
+}
+
+/* 下拉内容：从按钮下方展开（飞行 HUD 组件风格：黑底 + 紫描边 + 2px 黑外框） */
+#visibilityPanel .vis-content {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 8px;
+    background: rgba(0, 0, 0, 0.92);
+    border: 1px solid var(--toolbar-border);
+    box-shadow: 0 0 0 2px #000;
+    border-radius: 4px;
+    min-width: 120px;
+}
+
+#visibilityPanel label {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    user-select: none;
+    padding: 2px 0;
+}
+
+/* ---- 轨道标签（0.2.4 提交 2：Canvas 锚点 + DOM 文字本体） ---- */
+/* 容器：fixed 于视口 0,0，不拦截鼠标；每个标签 absolute 0,0 + transform 平移 */
+#orbitLabels {
+    position: fixed;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    z-index: 500;
+}
+
+.orbit-label {
+    position: absolute;
+    left: 0;
+    top: 0;
+    /* 宽度收缩到内容（max-content）：防止面板在窄容器下被逐字符断行竖排 */
+    width: max-content;
+    pointer-events: none;
+}
+
+/* 文字本体：小面板样式；边框统一飞行界面紫（--toolbar-border，与 Canvas 锚点/折线一致），
+   文字颜色由注册表内联注入（类型区分色，Ap/Pe 各一）；
+   可悬停/右键锁定展开（0.2.4）：宽度同样收缩到内容，保证展开面板各行为完整单行 */
+.orbit-label-body {
+    background: rgba(0, 0, 0, 0.75);
+    border: 1px solid var(--toolbar-border);
+    border-radius: 3px;
+    padding: 1px 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.4;
+    width: max-content;
+    pointer-events: auto;
+    cursor: pointer;
+    user-select: none;
+}
+
+/* 展开态：信息面板加大底色衬底 */
+.orbit-label.expanded .orbit-label-body {
+    padding: 3px 7px;
+    font-size: 12px;
+}
+
+/* 展开面板行结构（0.2.4）：标题=类型色（内联注入），T- 行=HUD 绿，高度行=主文本色 */
+.orbit-label-body .olb-title {
+    display: block;
+    color: var(--text-main);
+}
+
+.orbit-label-body .olb-t {
+    display: block;
+    color: rgba(64, 224, 80, 0.9);
+}
+
+.orbit-label-body .olb-alt {
+    display: block;
+    color: var(--text-main);
+}
+
+/* 悬停高亮（0.2.4：已去除——锚点与标签本体均无悬停视觉变化，悬停仅用于数据/交互） */
+
+/* ---- 飞行状态 HUD：右下燃料卡 + 总 ΔV 卡（0.2.4 打磨 v2：并入飞行组件体系）----
+   统一：黑底 + 紫描边 + 2px 黑外框 + 5px 圆角；
+   燃料行文字收敛进进度条内（满油黑字=样板，低油切白保可读）；
+   展开态只显示推重比/燃烧时间（金色数值），燃料行隐藏；右侧引擎图标（emoji 占位） */
+#shipStatusPanel {
+    position: fixed;
+    right: 10px;
+    bottom: 10px;
+    z-index: 950;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    font-family: var(--font-mono);
+    user-select: none;
+    pointer-events: auto;
+}
+
+#shipStatusPanel .ss-card {
+    box-sizing: border-box;
+    /* 0.2.4 打磨：并入飞行界面组件体系 —— 紫描边 + 紫框外 2px 黑外框 + 5px 圆角 */
+    border: 1px solid var(--toolbar-border);
+    box-shadow: 0 0 0 2px #000;
+    border-radius: 5px;
+}
+
+#shipStatusPanel .ss-fuel-card {
+    width: 240px;
+}
+
+#shipStatusPanel .ss-dv-card {
+    width: 180px;                /* 打磨 v13：240 × 3/4，与燃料卡不对齐 */
+}
+
+/* ---- 总 ΔV 卡（贴底）：绿底黑字；耗尽整体切红 ---- */
+#shipStatusPanel .ss-dv-card {
+    background: var(--progress-green);
+    padding: 6px 12px 8px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;     /* 打磨 v7：卡高 +1/2 后内容垂直居中 */
+    gap: 2px;
+    min-height: 65.6px;          /* 打磨 v14：82 × 4/5 */
+}
+
+#shipStatusPanel .ss-dv-card.depleted {
+    background: var(--danger-pure);   /* 打磨 v15：耗尽用大红（原 --danger 粉红不够红） */
+}
+
+#shipStatusPanel .ss-dv-label {
+    color: #000;
+    font-family: var(--font-mono-bold);
+    font-weight: normal;
+    font-size: 12px;
+    letter-spacing: 1px;
+}
+
+#shipStatusPanel .ss-dv-value {
+    color: #000;
+    /* 打磨 v13：180px 卡内宽约 159px，数字降为 22px（11×2 整倍；
+       "1,360,000 m/s" 14 字符 ≈ 202px 会溢出 → JS 降档 .compact 11px） */
+    font-family: var(--font-pixel);
+    font-weight: normal;
+    font-size: 22px;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+#shipStatusPanel .ss-dv-value.compact {
+    font-size: 11px;
+}
+
+/* ---- 燃料卡（ΔV 卡上方）：黑底 + 绿色资源条行；展开显示附加信息列 ---- */
+#shipStatusPanel .ss-fuel-card {
+    position: relative;
+    background: #000;
+    padding: 8px 6px 8px 8px;   /* 打磨 v6：右内边距收窄，为 192 宽展开布局让空间 */
+    /* 打磨 v7：卡高 +1/2 后内容垂直居中 */
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 68px;            /* 打磨 v9：76 × 0.9 */
+}
+
+#shipStatusPanel .ss-expand-btn {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 18px;
+    height: 15px;
+    padding: 0;
+    line-height: 1;
+    font-size: 9px;
+    background: #000;
+    color: var(--text-mid);
+    border: 1px solid var(--border-dark);
+    border-radius: 3px;
+    cursor: pointer;
+    z-index: 3;
+}
+
+#shipStatusPanel .ss-fuel-card-body {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+}
+
+#shipStatusPanel .ss-details {
+    display: none;               /* 折叠态隐藏，展开时变 flex */
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    padding: 2px 4px;
+}
+
+#shipStatusPanel .ss-fuel-card.expanded .ss-details {
+    display: flex;
+}
+
+#shipStatusPanel .ss-detail-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11px;             /* 打磨 v6：192 宽下详情行紧凑化 */
+    white-space: nowrap;
+}
+
+#shipStatusPanel .ss-detail-label {
+    color: var(--text-mid);
+}
+
+/* 展开态数值：项目通用黄色（时间金/价格金） */
+#shipStatusPanel .ss-detail-val {
+    color: var(--ut-gold);
+    font-family: var(--font-mono-bold);
+    font-weight: normal;
+}
+
+/* ---- 引擎图标（样板右端白色图标，emoji 灰化代替） ---- */
+#shipStatusPanel .ss-engine-icon {
+    flex: none;
+    width: 28px;                 /* 打磨 v8：22 × 5/4 */
+    align-self: center;
+    text-align: center;
+    font-size: 22px;             /* 18 × 5/4 */
+    line-height: 1;
+    filter: grayscale(1) brightness(1.6);
+    user-select: none;
+}
+
+#shipStatusPanel .ss-fuel-rows {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    /* 0.2.4 打磨 v4：条高缩至 3/4 后容器高度不变 —— 面板大小与条组中轴线均不位移 */
+    min-height: 33px;
+    justify-content: center;
+}
+
+/* 展开态：燃料条保留（纯条无数据），收至右侧窄列（打磨 v7 卡宽回 240px，
+   三列可容纳，引擎图标恢复显示） */
+#shipStatusPanel .ss-fuel-card.expanded .ss-fuel-rows {
+    flex: none;
+    width: 72px;                 /* 打磨 v8：图标 +1/4 后收窄，保详情列余量 */
+    justify-content: center;
+}
+
+/* 燃料行 = 进度条本体：空槽灰白（--fuel-track-empty，燃料卡独有）；
+   黑字在灰白空槽与绿块上均清晰，无需低油切白切换；0 量空槽常显 */
+#shipStatusPanel .ss-fuel-row {
+    position: relative;
+    height: 10.5px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--fuel-track-empty);
+}
+
+#shipStatusPanel .ss-fuel-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    border-radius: 4px;
+    background: var(--progress-green);
+}
+
+#shipStatusPanel .ss-fuel-name,
+#shipStatusPanel .ss-fuel-val {
+    position: absolute;
+    top: 0;
+    line-height: 10.5px;
+    /* 0.2.4 打磨 v5：燃料类型与数据用项目像素字体（像素对齐标准 11px 整倍） */
+    font-family: var(--font-pixel);
+    font-size: 11px;
+    color: #000;                /* 满油黑字（样板：文字在条内） */
+    white-space: nowrap;
+    z-index: 2;
+}
+
+#shipStatusPanel .ss-fuel-name {
+    left: 6px;
+}
+
+#shipStatusPanel .ss-fuel-val {
+    right: 6px;
+    font-weight: normal;
+}

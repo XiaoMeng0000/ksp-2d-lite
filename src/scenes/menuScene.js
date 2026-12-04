@@ -1,0 +1,322 @@
+'use strict';
+
+import { sceneManager } from '../sceneManager.js';
+import { textureManager } from '../graphics/textureManager.js';
+import { eventBus, Events } from '../eventBus.js';
+import { renderableManager } from '../graphics/renderable.js';
+import { MENUS } from '../config/ui/menuConfig.js';
+import { LINKS_ICONS } from '../config/ui/menuConfig.js'; // 1. 导入数据
+import { VERSION_TEXT } from '../config/meta/version.js';
+import { t } from '../config/ui/strings.js';
+
+// 主菜单 — DOM 版（阶段 3：Canvas→DOM）
+// - 数据驱动：menuConfig.js 的 MENUS 定义各菜单按钮（label/action）
+// - 布局样式见 src/ui/styles/main_menu.css
+// - 背景（星空 / 背景图）仍由 Canvas 绘制，仅菜单 UI（Logo/按钮/版本号）迁移为 DOM
+// - 版本号常量与 ESC 菜单共享（src/config/version.js）
+
+let _canvas = null;
+let _currentMenu = 'main';
+let _stars = [];
+let _container = null;      // 主菜单 DOM 容器
+let _onKeyDown = null;
+let _texturesReadyHandler = null;
+let _callbacks = {};
+
+// 生成背景星空
+function _generateStars() {
+    const stars = [];
+    for (let i = 0; i < 300; i++) {
+        stars.push({
+            x: Math.random() * _canvas.width,
+            y: Math.random() * _canvas.height,
+            r: Math.random() * 1.2 + 0.4,
+            alpha: Math.random() * 0.4 + 0.15
+        });
+    }
+    _stars = stars;
+}
+
+// 绘制星空背景（纯黑 + 随机星点）
+function _drawStars(ctx) {
+    ctx.fillStyle = 'black';
+    ctx.fillRect(0, 0, _canvas.width, _canvas.height);
+    for (const star of _stars) {
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, ' + star.alpha + ')';
+        ctx.fill();
+    }
+}
+
+// 执行菜单动作（menuConfig action 协议：back / submenu:X / scene:X / callback:X）
+function _executeAction(action) {
+    if (action === 'back') {
+        _currentMenu = 'main';
+        _renderMenuButtons('main');
+    } else if (action.startsWith('submenu:')) {
+        const subMenuId = action.slice(8);
+        if (MENUS[subMenuId]) {
+            _currentMenu = subMenuId;
+            _renderMenuButtons(subMenuId);
+        }
+    } else if (action.startsWith('scene:')) {
+        const sceneId = action.slice(6);
+        sceneManager.switchToAsync(sceneId);
+    } else if (action.startsWith('callback:')) {
+        const callbackName = action.slice(9);
+        if (_callbacks[callbackName]) {
+            _callbacks[callbackName]();
+        }
+    }
+}
+
+// 渲染当前菜单按钮到导航区（每次切换菜单重建，避免字符串 onclick）
+function _renderMenuButtons(menuId) {
+    const menu = MENUS[menuId] || MENUS.main;
+    const nav = _container ? _container.querySelector('#mmNav') : null;
+    if (!nav) return;
+    nav.innerHTML = '';
+    for (const item of menu) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mm-btn';
+        btn.textContent = item.label;
+        btn.addEventListener('click', () => _executeAction(item.action));
+        nav.appendChild(btn);
+    }
+}
+
+// 刷新 Logo：纹理就绪显示图片，否则文字 fallback
+function _updateLogo() {
+    const img = document.getElementById('mmLogo');
+    const text = document.getElementById('mmLogoText');
+    if (!img || !text) return;
+    const tex = textureManager.get('title');
+    if (tex && tex.complete && tex.naturalWidth > 0) {
+        img.src = tex.src;
+        img.style.display = 'block';
+        text.style.display = 'none';
+    } else {
+        img.style.display = 'none';
+        text.style.display = 'block';
+    }
+}
+
+// 刷新链接栏图标：从 textureManager 取图回填 src（与 Logo fallback 机制一致）
+function _updateLinkIcons() {
+    const linksWrap = _container ? _container.querySelector('#mmLinks') : null;
+    if (!linksWrap) return;
+    for (const item of LINKS_ICONS) {
+        const img = linksWrap.querySelector('img[data-icon-key="' + item.icon_key + '"]');
+        if (!img) continue;
+        const tex = textureManager.get(item.icon_key);
+        if (tex && tex.complete && tex.naturalWidth > 0) {
+            img.src = tex.src;
+            img.style.visibility = 'visible';
+        }
+    }
+}
+
+// ========== 2. 固定链接点击处理逻辑（完整版） ==========
+function _handleLinkClick(item) {
+    const { type, links } = item;
+    switch (type) {
+        case 'qgroup':
+            if (navigator.clipboard) {
+                navigator.clipboard.writeText(links).then(() => {
+                    window.showNotification('Copied: ' + links);
+                }).catch(() => {
+                    _fallbackCopy(links);
+                });
+            } else {
+                _fallbackCopy(links);
+            }
+            break;
+        case 'email':
+            window.location.href = 'mailto:' + links;
+            break;
+        case 'link':
+            window.open(links, '_blank');
+            break;
+        default:
+            break;
+    }
+}
+
+// 复制降级方案
+function _fallbackCopy(text) {
+    const input = document.createElement('input');
+    input.value = text;
+    document.body.appendChild(input);
+    input.select();
+    try {
+        document.execCommand('copy');
+        alert('QQ群号已复制：' + text);
+    } catch (e) {
+        alert('复制失败，请手动复制：' + text);
+    }
+    document.body.removeChild(input);
+}
+// =================================================
+
+// 构建主菜单 DOM 骨架（进入场景时执行一次）
+function _buildMenuDOM() {
+    const container = document.createElement('div');
+    container.id = 'mainMenuContainer';
+    container.className = 'main-menu';
+
+    // Logo（图片优先，未就绪时文字 fallback）
+    const logoWrap = document.createElement('div');
+    logoWrap.className = 'mm-logo';
+    const logoImg = document.createElement('img');
+    logoImg.id = 'mmLogo';
+    logoImg.alt = 'KSP 2D';
+    const logoText = document.createElement('div');
+    logoText.id = 'mmLogoText';
+    logoText.className = 'mm-logo-text';
+    logoText.textContent = 'KSP 2D';
+    logoWrap.appendChild(logoImg);
+    logoWrap.appendChild(logoText);
+
+    // 版本线标识：标题右下角的黄色小行字样（Minecraft 黄字 splash 风格，纯装饰 / 不拦截点击）
+    const liteBadge = document.createElement('span');
+    liteBadge.className = 'mm-lite-badge';
+    liteBadge.textContent = t('menu.liteBadge');
+    logoWrap.appendChild(liteBadge);
+
+    // 导航按钮列
+    const nav = document.createElement('nav');
+    nav.id = 'mmNav';
+    nav.className = 'mm-nav';
+
+    // ========== 3. 固定链接栏（带图标，完整循环） ==========
+    const linksWrap = document.createElement('div');
+    linksWrap.id = 'mmLinks';
+    linksWrap.className = 'mm-links';
+    for (const item of LINKS_ICONS) {
+        const linkBtn = document.createElement('button');
+        linkBtn.type = 'button';
+        linkBtn.className = 'mm-link-btn';
+        
+        const img = document.createElement('img');
+        img.alt = item.label;
+        img.title = item.label;          // 悬停显示文字
+        img.className = 'mm-link-icon';
+        img.dataset.iconKey = item.icon_key;  // 纹理就绪后由 _updateLinkIcons 回填
+        // 纹理已加载则直接使用缓存图片，否则先隐藏待 TEXTURES_READY 回填
+        const tex = textureManager.get(item.icon_key);
+        if (tex && tex.complete && tex.naturalWidth > 0) {
+            img.src = tex.src;
+        } else {
+            img.style.visibility = 'hidden';
+        }
+        
+        linkBtn.appendChild(img);
+        linkBtn.addEventListener('click', () => _handleLinkClick(item));
+        linksWrap.appendChild(linkBtn);
+    }
+    // ================================================
+
+    // 版本号（右上角：背景图右下为巨球）
+    const version = document.createElement('div');
+    version.className = 'mm-version';
+    version.textContent = VERSION_TEXT;
+
+    container.appendChild(logoWrap);
+    container.appendChild(nav);
+    container.appendChild(linksWrap);   // 固定链接在导航与版本号之间
+    container.appendChild(version);
+    document.body.appendChild(container);
+
+    _updateLogo();
+    _updateLinkIcons();
+    return container;
+}
+
+// ESC：从二级菜单返回主菜单
+function _handleKeyDown(event) {
+    if (event.key === 'Escape') {
+        if (_currentMenu !== 'main') {
+            _currentMenu = 'main';
+            _renderMenuButtons('main');
+        }
+    }
+}
+
+function registerMenuScene(options) {
+    // 尝鲜版主菜单只有三个回调入口（见 config/ui/menuConfig.js）：
+    //   开始游戏（一键开玩）/ 完整版内容 / 设置（网页端不设「退出」）
+    _callbacks = {
+        startGame: options.startGame,
+        openFullVersion: options.openFullVersion,
+        openSettings: options.openSettings
+    };
+
+    sceneManager.registerScene('menu', {
+        // 尝鲜版：菜单背景只有纯星空（WebGL 星球层已移除），无需场景级加载
+        shouldLoad() {
+            return false;
+        },
+
+        prepare() {
+            _canvas = document.getElementById('canvas');
+            return Promise.resolve();
+        },
+
+        enter() {
+            _canvas = document.getElementById('canvas');
+            _currentMenu = 'main';
+            _generateStars();
+
+            _container = _buildMenuDOM();
+            _renderMenuButtons('main');
+
+            _onKeyDown = (e) => _handleKeyDown(e);
+            document.addEventListener('keydown', _onKeyDown);
+
+            _texturesReadyHandler = () => {
+                renderableManager.register('facility', {
+                    layers: [
+                        { texture: 'facility', alpha: 1.0 }
+                    ]
+                });
+                _updateLogo();
+                _updateLinkIcons();
+            };
+            eventBus.on(Events.TEXTURES_READY, _texturesReadyHandler);
+
+            if (textureManager.isReady()) {
+                _texturesReadyHandler();
+            }
+        },
+
+        update() {
+            // 尝鲜版菜单背景为纯星空，无额外图层需要推进
+        },
+
+        render(ctx) {
+            _drawStars(ctx);
+        },
+
+        exit() {
+            if (_onKeyDown) {
+                document.removeEventListener('keydown', _onKeyDown);
+                _onKeyDown = null;
+            }
+            if (_texturesReadyHandler) {
+                eventBus.off(Events.TEXTURES_READY, _texturesReadyHandler);
+                _texturesReadyHandler = null;
+            }
+            if (_container && _container.parentNode) {
+                _container.parentNode.removeChild(_container);
+            }
+            _container = null;
+            if (_canvas) {
+                _canvas.style.cursor = '';
+            }
+        }
+    });
+}
+
+export { registerMenuScene };
